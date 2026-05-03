@@ -1,0 +1,41 @@
+numpy>=1.24
+fastapi>=0.110.0
+python-multipart>=0.0.9
+sentencepiece>=0.1.99
+soundfile
+PyYAML>=6.0
+
+# CUDA build — install with:
+#   pip install torch==2.7.0 torchaudio==2.7.0 --index-url https://download.pytorch.org/whl/cu128
+# CPU build (inference only):
+#   pip install torch==2.7.0 torchaudio==2.7.0
+torch==2.7.0
+torchaudio==2.7.0
+transformers==4.57.1
+uvicorn>=0.29.0
+
+# ONNX — runtime (inference) + core library (export/manipulation)
+onnxruntime>=1.20.0
+onnx>=1.16.0
+
+# Interactive demos
+psutil>=5.9.0
+rich>=13.0.0
+
+# Fine-tuning pipeline (data prep + training)
+accelerate>=0.34.0
+pydub>=0.25.1
+faster-whisper>=1.0.0
+
+# Data download utilities
+yt-dlp>=2024.1.0
+imageio-ffmpeg>=0.6.0
+
+# Metrics visualisation
+matplotlib>=3.7.0
+pandas>=2.0.0
+
+# Optional — text normalisation for inference (Chinese/Japanese). Needs pynini first:
+#   conda install -c conda-forge pynini=2.1.6.post1 -y
+#   pip install git+https://github.com/WhizZest/WeTextProcessing.git
+# WeTextProcessing>=1.0.4.1

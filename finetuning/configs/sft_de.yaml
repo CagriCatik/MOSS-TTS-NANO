@@ -1,0 +1,31 @@
+# MOSS-TTS-Nano SFT Configuration (German)
+# Usage: python finetuning/run_e2e.py --skip-transcribe --skip-segment --skip-prepare
+#    or: python finetuning/sft.py --config finetuning/configs/sft_de.yaml
+
+# Paths
+model_path: "OpenMOSS-Team/MOSS-TTS-Nano"
+codec_path: "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano"
+train_jsonl: "data/german/german_train_prepared.jsonl"
+output_dir: "output/last"
+
+# Training Hyperparameters
+num_epochs: 40                     # converges by ~30; extra 10 for cosine cooldown
+per_device_batch_size: 1
+gradient_accumulation_steps: 4     # effective batch=4; more update steps, implicit regularization
+learning_rate: 1.5e-5              # halved from 3e-5; slower convergence = less overfitting
+weight_decay: 0.1
+lr_scheduler_type: "cosine"
+warmup_ratio: 0.08                 # longer warmup for stability with lower LR
+max_grad_norm: 1.0
+mixed_precision: "bf16"
+attn_implementation: "sdpa"
+
+# Loss Weighting
+channelwise_loss_weight: "1,32"
+
+# System
+seed: 42
+num_workers: 0                     # 0 required on Windows (spawn multiprocessing + bound collate_fn)
+logging_steps: 10
+save_every_epochs: 5
+max_length: 1024

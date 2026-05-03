@@ -1,0 +1,241 @@
+# =============================================================================
+# Python
+# =============================================================================
+
+# Bytecode / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Python packaging / build artifacts
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments
+.env
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# PEP 582
+__pypackages__/
+
+# Tool caches
+.cache/
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.hypothesis/
+.tox/
+.nox/
+
+# Test / coverage reports
+htmlcov/
+.coverage
+.coverage.*
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+
+# =============================================================================
+# Frameworks / Python tooling
+# =============================================================================
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Flask
+instance/
+.webassets-cache/
+
+# Scrapy
+.scrapy/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Sphinx / MkDocs
+docs/_build/
+/site/
+
+# PyBuilder
+target/
+
+# Jupyter / IPython
+.ipynb_checkpoints/
+profile_default/
+ipython_config.py
+
+# pyenv
+.python-version
+
+# Spyder / Rope
+.spyderproject
+.spyproject
+.ropeproject
+
+# Translations
+*.mo
+*.pot
+
+# SageMath
+*.sage.py
+
+
+# =============================================================================
+# Editors / IDEs / local tooling
+# =============================================================================
+
+.vscode/
+.claude/settings.local.json
+
+# Windows local config files
+*.ini
+
+
+# =============================================================================
+# Logs, temporary files, and local experiments
+# =============================================================================
+
+temp/
+dev/
+exp/
+exp_eval/
+exp_text_tokenizer/
+eval_registry/
+output/
+
+slurmlogs/
+slurmlogs_*/
+
+submit_debug*
+scripts/debug/
+config/debug
+config/*debug*
+
+random_rep_for_v2.13
+
+*.hostfile
+.deepspeed_env
+
+
+# =============================================================================
+# Data files and generated datasets
+# =============================================================================
+
+data/**/*.txt
+data/german/raw/*.wav
+data/german/raw/*.srt
+data/german/segments/
+data/german/german_train_prepared.jsonl
+
+tokenize_data/tokenize_result/
+
+reference/
+demo/
+generated_audio/
+.app_prompt_uploads/
+
+
+# =============================================================================
+# Models, weights, checkpoints, and large binaries
+# =============================================================================
+
+# Downloaded ONNX model directories
+MOSS-Audio-Tokenizer-Nano-ONNX/
+MOSS-TTS-Nano-100M-ONNX/
+MOSS-TTS-Nano-Finetuned-ONNX/
+
+# Model binaries
+models/**/*.onnx
+models/**/*.data
+models/**/*.bin
+models/whisper/turbo/model.bin
+
+# Keep empty model directories if needed
+!models/**/.gitkeep
+
+# Project-specific weights
+weights/tts/*.bin
+weights/tts/tokenizer.model
+
+# Serialized Python models
+*.pkl
+
+# Index/checkpoint artifacts
+*.idx
+
+
+# =============================================================================
+# Audio / media artifacts
+# =============================================================================
+
+*.wav
+*.flac
+*.mp3
+
+# Uncomment if generated images should be ignored.
+# *.png
+
+
+# =============================================================================
+# Evaluation / reconstruction artifacts
+# =============================================================================
+
+reconstruct_evaluation_backup/
+reconstruct_evaluation/scripts/
+reconstruct_evaluation/exp_seed_tts_eval/
+reconstruct_evaluation/slurmlogs_seed_tts_eval/
+
+semantic_evaluation/scripts/en/
+
+
+# =============================================================================
+# Documents and reports
+# =============================================================================
+
+*.pdf
+
+# Uncomment if generated JSON/JSONL outputs should be ignored globally.
+*.json
+*.jsonl
+*.model

@@ -1,0 +1,31 @@
+# ── Model ─────────────────────────────────────────────────────────────────────
+# Voice cloning is intentionally disabled — fine-tuning bakes the target voice
+# into the model weights, so no reference audio is needed at inference time.
+model_dir: "models/MOSS-TTS-Nano-Finetuned-ONNX"
+threads: 4
+execution_provider: "cpu"
+
+# ── Sampling ──────────────────────────────────────────────────────────────────
+do_sample: true
+seed: null                      # null = random each run
+
+# ── Audio generation ──────────────────────────────────────────────────────────
+audio_temperature: 0.8
+audio_top_p: 0.95
+audio_top_k: 25
+text_temperature: 1.0
+text_top_p: 1.0
+text_top_k: 50
+audio_repetition_penalty: 2.0
+max_new_frames: 200
+frame_multiplier: 12            # frames-per-word budget estimator
+
+# ── Post-processing ───────────────────────────────────────────────────────────
+speed: 1.0                      # 1.0 = no change, >1 faster, <1 slower
+
+# ── Output ────────────────────────────────────────────────────────────────────
+output_path_base: "generated_audio/cpu_interactive"
+
+# ── Display ───────────────────────────────────────────────────────────────────
+voice: "Mustafa"                   # fallback built-in voice if prompt_audio missing
+language: "de"
