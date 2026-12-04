@@ -223,46 +223,6 @@ class NanoTTSService:
         if hasattr(model, "_set_attention_implementation"):
             model._set_attention_implementation(global_attn, local_attn_implementation=local_attn)
 
-    def _install_stream_decode_budget_patch(self, model) -> None:
-        if self.device.type != "cuda":
-            return
-
-        model_cls = model.__class__
-        if getattr(model_cls, "_nanotts_stream_decode_budget_patch_installed", False):
-            return
-
-        compute_stream_lead = getattr(model_cls, "_compute_stream_lead_seconds", None)
-        resolve_stream_budget = getattr(model_cls, "_resolve_stream_decode_frame_budget", None)
-        if not callable(compute_stream_lead) or not callable(resolve_stream_budget):
-            return
-
-        def _patched_resolve_stream_decode_frame_budget(
-            *,
-            emitted_samples_total: int,
-            sample_rate: int,
-            first_audio_emitted_at,
-        ) -> int:
-            # The upstream streaming policy starts with one decode frame
-            # (about 80 ms audio), which makes CUDA realtime decode emit many
-            # tiny chunks and underrun browser playback on this checkpoint.
-            lead_seconds = compute_stream_lead(
-                emitted_samples_total=emitted_samples_total,
-                sample_rate=sample_rate,
-                first_audio_emitted_at=first_audio_emitted_at,
-            )
-            if first_audio_emitted_at is None or lead_seconds < 0.20:
-                return 4
-            if lead_seconds < 0.55:
-                return 6
-            if lead_seconds < 1.10:
-                return 8
-            return 12
-
-        model_cls._nanotts_original_resolve_stream_decode_frame_budget = resolve_stream_budget
-        model_cls._resolve_stream_decode_frame_budget = staticmethod(_patched_resolve_stream_decode_frame_budget)
-        model_cls._nanotts_stream_decode_budget_patch_installed = True
-        logging.info("installed Nano-TTS CUDA streaming decode budget patch")
-
     def _discard_loaded_model_locked(self, reason: str) -> None:
         if self._model is None:
             return
@@ -371,7 +331,6 @@ class NanoTTSService:
             global_attn=default_global_attn,
             local_attn=default_local_attn,
         )
-        self._install_stream_decode_budget_patch(model)
         model.eval()
         self._configured_global_attn_implementation, self._configured_local_attn_implementation = (
             self._read_model_attention_implementation(model)
