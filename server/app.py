@@ -18,17 +18,14 @@ from pathlib import Path
 from typing import Callable, Iterator, Optional, Sequence, TypeVar
 
 import numpy as np
-import torch
 import uvicorn
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 
-from moss_tts_nano.moss_tts_nano_runtime import (
-    DEFAULT_AUDIO_TOKENIZER_PATH,
-    DEFAULT_CHECKPOINT_PATH,
-    DEFAULT_OUTPUT_DIR,
-    NanoTTSService,
-)
+from moss_tts_nano.defaults import DEFAULT_AUDIO_TOKENIZER_PATH, DEFAULT_CHECKPOINT_PATH, DEFAULT_OUTPUT_DIR
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from moss_tts_nano.moss_tts_nano_runtime import NanoTTSService
 from moss_tts_nano.text_normalization_pipeline import (
     TextNormalizationSnapshot as SharedTextNormalizationSnapshot,
     WeTextProcessingManager as SharedWeTextProcessingManager,
@@ -271,6 +268,7 @@ class RequestRuntimeManager:
     def _build_cpu_runtime_locked(self) -> NanoTTSService:
         if self._cpu_runtime is not None:
             return self._cpu_runtime
+        from moss_tts_nano.moss_tts_nano_runtime import NanoTTSService
         self._cpu_runtime = NanoTTSService(
             checkpoint_path=self.default_runtime.checkpoint_path,
             audio_tokenizer_path=self.default_runtime.audio_tokenizer_path,
@@ -314,6 +312,7 @@ class RequestRuntimeManager:
             return callback(runtime), execution_device, None
 
         resolved_cpu_threads = self._resolve_cpu_threads(cpu_threads)
+        import torch
         with self._cpu_execution_lock:
             previous_threads = torch.get_num_threads()
             threads_changed = previous_threads != resolved_cpu_threads
@@ -339,6 +338,7 @@ class RequestRuntimeManager:
             return
 
         resolved_cpu_threads = self._resolve_cpu_threads(cpu_threads)
+        import torch
         with self._cpu_execution_lock:
             previous_threads = torch.get_num_threads()
             threads_changed = previous_threads != resolved_cpu_threads
@@ -2175,10 +2175,14 @@ def _build_app(
     warmup_manager: WarmupManager,
     text_normalizer_manager: WeTextProcessingManager | None,
     root_path: str | None,
+    *,
+    runtime_manager_factory=None,
+    render_index=None,
 ) -> FastAPI:
     app = FastAPI(title="MOSS-TTS-Nano Demo", root_path=root_path or "")
     stream_jobs = StreamingJobManager()
-    runtime_manager = RequestRuntimeManager(runtime)
+    runtime_manager = (runtime_manager_factory or RequestRuntimeManager)(runtime)
+    render_index = render_index or _render_index_html
     demo_entries = _load_demo_entries()
     demo_entries_by_id = {demo_entry.demo_id: demo_entry for demo_entry in demo_entries}
 
@@ -2417,7 +2421,7 @@ def _build_app(
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request):
         return HTMLResponse(
-            _render_index_html(
+            render_index(
                 request=request,
                 runtime=runtime,
                 demo_entries=demo_entries,
@@ -2871,6 +2875,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     if args.device != "cpu":
         logging.info("CPU-only app mode: ignoring --device=%s and forcing cpu.", args.device)
 
+    from moss_tts_nano.moss_tts_nano_runtime import NanoTTSService
     runtime = NanoTTSService(
         checkpoint_path=args.checkpoint_path,
         audio_tokenizer_path=args.audio_tokenizer_path,
