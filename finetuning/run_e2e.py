@@ -78,20 +78,10 @@ def run(cmd: list[str]) -> None:
         sys.exit(result.returncode)
 
 
-def should_skip(output_path: str, label: str, force: bool) -> bool:
-    if not force and Path(REPO_ROOT / output_path).exists():
-        print(f"  Skipping - output already exists: {output_path}")
-        print(f"  (use --force to re-run)")
-        return True
-    return False
-
-
 # ── Steps ────────────────────────────────────────────────────────────────────
 
 def step_transcribe(args: argparse.Namespace) -> None:
     banner(1, "Transcribe audio -> SRT")
-    if should_skip(args.srt, "SRT", args.force):
-        return
     run([
         sys.executable, "scripts/transcribe_whisper.py",
         "--audio-path",  args.audio,
@@ -102,8 +92,6 @@ def step_transcribe(args: argparse.Namespace) -> None:
 
 def step_segment(args: argparse.Namespace) -> None:
     banner(2, "Segment SRT + WAV -> segments/ + raw JSONL")
-    if should_skip(args.raw_jsonl, "raw JSONL", args.force):
-        return
     run([
         sys.executable, "scripts/segment_to_jsonl.py",
         "--input-audio",     args.audio,
@@ -117,8 +105,6 @@ def step_segment(args: argparse.Namespace) -> None:
 
 def step_prepare(args: argparse.Namespace) -> None:
     banner(3, "Encode audio codes -> prepared JSONL")
-    if should_skip(args.prepared_jsonl, "prepared JSONL", args.force):
-        return
 
     accelerate_cmd = _accelerate_prefix(args)
     run(accelerate_cmd + [
@@ -137,6 +123,8 @@ def step_train(args: argparse.Namespace) -> None:
         "finetuning/sft.py",
         "--config", args.config,
         "--train-jsonl", args.prepared_jsonl,
+        "--output-dir", args.train_output_dir,
+        "--codec-path", args.codec_path,
     ]
     run(train_cmd)
 
@@ -144,13 +132,15 @@ def step_train(args: argparse.Namespace) -> None:
 def step_export(args: argparse.Namespace) -> None:
     banner(5, "Export fine-tuned checkpoint -> ONNX")
     checkpoint = str(Path(args.train_output_dir) / "checkpoint-last")
-    manifest = str(Path(args.onnx_output_dir) / "browser_poc_manifest.json")
-    if should_skip(manifest, "ONNX manifest", args.force):
-        return
     run([
-        sys.executable, "onnx/export_hf_to_tts_onnx.py",
-        "--checkpoint-path", checkpoint,
-        "--output-dir",      args.onnx_output_dir,
+        sys.executable, "scripts/export_finetuned_checkpoint_to_onnx.py",
+        "--checkpoint", checkpoint,
+        "--output-dir", args.onnx_output_dir,
+        "--codec-onnx-dir", args.codec_onnx_dir,
+        "--base-manifest", args.base_manifest,
+        "--report-path", str(Path(args.onnx_output_dir) / "export_report.json"),
+        "--force-export",
+        "--skip-test",
     ])
 
 
@@ -202,8 +192,10 @@ def parse_args() -> argparse.Namespace:
     g.add_argument("--whisper-model",     default=DEFAULT_WHISPER_MODEL,    help="faster-whisper model directory")
     g.add_argument("--codec-path",        default=DEFAULT_CODEC_PATH,       help="MOSS-Audio-Tokenizer-Nano path or HF id")
     g.add_argument("--accelerate-config", default="",                       help="accelerate config file (multi-GPU)")
-    g.add_argument("--train-output-dir",  default=DEFAULT_TRAIN_OUTPUT_DIR, help="Training output dir (must match output_dir in config)")
+    g.add_argument("--train-output-dir",  default=DEFAULT_TRAIN_OUTPUT_DIR, help="Training output dir (overrides output_dir in config)")
     g.add_argument("--onnx-output-dir",   default=DEFAULT_ONNX_OUTPUT_DIR,  help="Where to write exported ONNX model")
+    g.add_argument("--codec-onnx-dir", default="models/MOSS-Audio-Tokenizer-Nano-ONNX")
+    g.add_argument("--base-manifest", default="models/MOSS-TTS-Nano-100M-ONNX/browser_poc_manifest.json")
     g.add_argument("--test-prompt",       default=DEFAULT_TEST_PROMPT,      help="Reference WAV for voice cloning during CPU test")
     g.add_argument("--test-texts",        nargs="+", default=None,          help="Sentences to synthesize in step 6 (defaults to built-in German commands)")
 
@@ -218,13 +210,17 @@ def parse_args() -> argparse.Namespace:
     g.add_argument("--skip-train",      action="store_true", help="Skip step 4 (training)")
     g.add_argument("--skip-export",     action="store_true", help="Skip step 5 (ONNX export)")
     g.add_argument("--skip-test",       action="store_true", help="Skip step 6 (CPU inference test)")
-    g.add_argument("--force",           action="store_true", help="Re-run all steps even if outputs exist")
+    g.add_argument("--force",           action="store_true", help="Deprecated: stages now run unless explicitly skipped")
 
     return p.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    if args.min_duration_ms <= 0 or args.max_duration_ms < args.min_duration_ms:
+        raise SystemExit("Invalid segmentation duration bounds")
+    if not args.skip_train and args.skip_export and not args.skip_test:
+        raise SystemExit("Cannot test an existing ONNX model after training without exporting. Use --skip-test or enable export.")
 
     print("\nMOSS-TTS-Nano | German Fine-tuning Pipeline")
     print(f"  audio          : {args.audio}")
