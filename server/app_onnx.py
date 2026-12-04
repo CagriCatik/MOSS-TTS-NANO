@@ -638,8 +638,6 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     OnnxRequestRuntimeManager._factory_max_new_frames = int(args.max_new_frames)
     OnnxRequestRuntimeManager._factory_execution_provider = runtime.execution_provider
     OnnxRequestRuntimeManager._factory_text_normalizer_manager = text_normalizer_manager
-    legacy_app.RequestRuntimeManager = OnnxRequestRuntimeManager
-    legacy_app._render_index_html = _render_index_html_onnx
 
     vscode_proxy_uri = os.getenv("VSCODE_PROXY_URI", "")
     root_path = legacy_app._resolve_vscode_root_path(vscode_proxy_uri, args.port)
@@ -647,7 +645,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     if args.share:
         logging.warning("--share is ignored by the FastAPI-based ONNX app.")
 
-    app = legacy_app._build_app(runtime, warmup_manager, text_normalizer_manager, root_path)
+    app = legacy_app._build_app(runtime, warmup_manager, text_normalizer_manager, root_path,
+                                runtime_manager_factory=OnnxRequestRuntimeManager,
+                                render_index=_render_index_html_onnx)
     app.title = "MOSS-TTS-Nano ONNX Demo"
     uvicorn.run(
         app,
