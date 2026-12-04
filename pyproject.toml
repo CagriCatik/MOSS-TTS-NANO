@@ -21,26 +21,25 @@ dependencies = [
   "transformers==4.57.1",
   "uvicorn>=0.29.0",
   "onnxruntime>=1.20.0",
+  "soundfile",
+  "PyYAML>=6.0",
 ]
+
+[project.optional-dependencies]
+training = ["accelerate>=0.34.0", "pydub>=0.25.1", "faster-whisper>=1.0.0"]
+export = ["onnx>=1.16.0", "psutil>=5.9.0"]
+demo = ["rich>=13.0.0", "psutil>=5.9.0"]
+data = ["yt-dlp>=2024.1.0", "imageio-ffmpeg>=0.6.0", "pydub>=0.25.1", "faster-whisper>=1.0.0"]
+dev = ["pytest>=8", "build>=1"]
 
 [project.urls]
 Homepage = "https://github.com/OpenMOSS/MOSS-TTS-Nano"
-Repository = "https://github.com/OpenMOSS/MOSS-TTS-Nano"
+Repository = "https://github.com/CagriCatik/MOSS-TTS-NANO"
 Documentation = "https://studio.mosi.cn/docs/moss-tts-nano"
 
 [project.scripts]
 moss-tts-nano = "moss_tts_nano.cli:main"
 
 [tool.setuptools]
-packages = ["moss_tts_nano"]
-py-modules = [
-  "app",
-  "app_onnx",
-  "infer",
-  "infer_onnx",
-  "moss_tts_nano_runtime",
-  "onnx_tts_runtime",
-  "ort_cpu_runtime",
-  "text_normalization_pipeline",
-  "tts_robust_normalizer_single_script",
-]
+packages = ["moss_tts_nano", "server", "finetuning"]
+py-modules = ["infer", "infer_onnx"]
