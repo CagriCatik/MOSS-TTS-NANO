@@ -9,8 +9,7 @@ from typing import Any, Sequence
 
 import numpy as np
 import sentencepiece as spm
-import torch
-import torchaudio
+from .audio_io import load_reference_audio
 
 from .defaults import DEFAULT_OUTPUT_DIR
 from .text_normalization_pipeline import WeTextProcessingManager, prepare_tts_request_texts
@@ -443,22 +442,8 @@ class OnnxTtsRuntime(OrtCpuRuntime):
         )
 
     def _load_reference_audio(self, reference_audio_path: str | Path) -> np.ndarray:
-        waveform, sample_rate = torchaudio.load(str(Path(reference_audio_path).expanduser().resolve()))
-        waveform = waveform.to(torch.float32)
-        target_sample_rate = int(self.codec_meta["codec_config"]["sample_rate"])
-        target_channels = int(self.codec_meta["codec_config"]["channels"])
-        if sample_rate != target_sample_rate:
-            waveform = torchaudio.functional.resample(waveform, sample_rate, target_sample_rate)
-        current_channels = int(waveform.shape[0])
-        if current_channels == target_channels:
-            pass
-        elif current_channels == 1 and target_channels > 1:
-            waveform = waveform.repeat(target_channels, 1)
-        elif current_channels > 1 and target_channels == 1:
-            waveform = waveform.mean(dim=0, keepdim=True)
-        else:
-            raise ValueError(f"Unsupported reference audio channel conversion: {current_channels} -> {target_channels}")
-        return waveform.unsqueeze(0).detach().cpu().numpy().astype(np.float32, copy=False)
+        config = self.codec_meta["codec_config"]
+        return load_reference_audio(reference_audio_path, int(config["sample_rate"]), int(config["channels"]))
 
     def encode_reference_audio(self, reference_audio_path: str | Path) -> list[list[int]]:
         waveform = self._load_reference_audio(reference_audio_path)
