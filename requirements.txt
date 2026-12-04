@@ -3,6 +3,8 @@ fastapi>=0.110.0
 python-multipart>=0.0.9
 sentencepiece>=0.1.99
 soundfile
+scipy>=1.10
+huggingface-hub
 PyYAML>=6.0
 
 # CUDA build — install with:
