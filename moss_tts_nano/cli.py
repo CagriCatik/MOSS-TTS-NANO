@@ -342,7 +342,7 @@ def _validate_onnx_serve_args(args: argparse.Namespace) -> None:
 
 
 def _run_serve_pytorch(args: argparse.Namespace) -> int:
-    import app as app_module
+    from server import app as app_module
 
     app_argv = [
         "--checkpoint-path",
@@ -369,7 +369,7 @@ def _run_serve_pytorch(args: argparse.Namespace) -> int:
 
 
 def _run_serve_onnx(args: argparse.Namespace) -> int:
-    import app_onnx as app_onnx_module
+    from server import app_onnx as app_onnx_module
 
     _validate_onnx_serve_args(args)
     app_argv = [
