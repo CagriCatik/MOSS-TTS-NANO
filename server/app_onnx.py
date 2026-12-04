@@ -14,10 +14,7 @@ from typing import Iterator, Optional, Sequence
 import numpy as np
 import uvicorn
 
-try:
-    from . import app as legacy_app
-except ImportError:
-    import app as legacy_app  # direct script execution: python server/app_onnx.py
+from server.application import create_app, render_index_html, resolve_root_path, WarmupManager
 from moss_tts_nano.onnx_tts_runtime import (
     DEFAULT_BROWSER_ONNX_MODEL_DIR,
     OnnxTtsRuntime,
@@ -31,7 +28,6 @@ APP_DIR = Path(__file__).resolve().parent
 REPO_ROOT = APP_DIR.parent
 from moss_tts_nano.ort_cpu_runtime import _normalize_execution_provider, _resolve_stream_decode_frame_budget
 
-_LEGACY_RENDER_INDEX_HTML = legacy_app._render_index_html
 
 
 class _OnnxDeviceInfo:
@@ -53,6 +49,8 @@ class OnnxNanoTTSServiceAdapter:
         max_new_frames: int = 375,
         text_normalizer_manager: WeTextProcessingManager | None = None,
     ) -> None:
+        self.max_new_frames = int(max_new_frames)
+        self.text_normalizer_manager = text_normalizer_manager
         self.output_dir = Path(output_dir or (APP_DIR / "generated_audio")).expanduser().resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.runtime = OnnxTtsRuntime(
@@ -397,15 +395,9 @@ class OnnxNanoTTSServiceAdapter:
 
 
 class OnnxRequestRuntimeManager:
-    _factory_model_dir: Path | None = None
-    _factory_output_dir: Path | None = None
-    _factory_max_new_frames: int = 375
-    _factory_execution_provider: str = "cpu"
-    _factory_text_normalizer_manager: WeTextProcessingManager | None = None
-
     def __init__(self, default_runtime: OnnxNanoTTSServiceAdapter) -> None:
         self.default_runtime = default_runtime
-        self.default_cpu_threads = max(1, int(os.cpu_count() or 1))
+        self.default_cpu_threads = default_runtime.thread_count
         self._lock = threading.Lock()
         self._execution_lock = threading.Lock()
         self._cpu_runtimes: dict[int, OnnxNanoTTSServiceAdapter] = {default_runtime.thread_count: default_runtime}
@@ -439,12 +431,12 @@ class OnnxRequestRuntimeManager:
         if runtime is not None:
             return runtime
         runtime = OnnxNanoTTSServiceAdapter(
-            model_dir=self._factory_model_dir or self.default_runtime.model_dir,
-            output_dir=self._factory_output_dir or self.default_runtime.output_dir,
+            model_dir=self.default_runtime.model_dir,
+            output_dir=self.default_runtime.output_dir,
             cpu_threads=cpu_threads,
-            execution_provider=self._factory_execution_provider,
-            max_new_frames=self._factory_max_new_frames,
-            text_normalizer_manager=self._factory_text_normalizer_manager,
+            execution_provider=self.default_runtime.execution_provider,
+            max_new_frames=self.default_runtime.max_new_frames,
+            text_normalizer_manager=self.default_runtime.text_normalizer_manager,
         )
         self._cpu_runtimes[cpu_threads] = runtime
         return runtime
@@ -493,7 +485,7 @@ def _render_index_html_onnx(
     warmup_status: str,
     text_normalization_status: str,
 ) -> str:
-    html = _LEGACY_RENDER_INDEX_HTML(
+    html = render_index_html(
         request=request,
         runtime=runtime,
         demo_entries=demo_entries,
@@ -630,23 +622,18 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         max_new_frames=args.max_new_frames,
         text_normalizer_manager=text_normalizer_manager,
     )
-    warmup_manager = legacy_app.WarmupManager(runtime, text_normalizer_manager=text_normalizer_manager)
+    warmup_manager = WarmupManager(runtime, text_normalizer_manager=text_normalizer_manager)
     warmup_manager.start()
 
-    OnnxRequestRuntimeManager._factory_model_dir = runtime.model_dir
-    OnnxRequestRuntimeManager._factory_output_dir = output_dir
-    OnnxRequestRuntimeManager._factory_max_new_frames = int(args.max_new_frames)
-    OnnxRequestRuntimeManager._factory_execution_provider = runtime.execution_provider
-    OnnxRequestRuntimeManager._factory_text_normalizer_manager = text_normalizer_manager
 
     vscode_proxy_uri = os.getenv("VSCODE_PROXY_URI", "")
-    root_path = legacy_app._resolve_vscode_root_path(vscode_proxy_uri, args.port)
+    root_path = resolve_root_path(vscode_proxy_uri, args.port)
     logging.info("root_path=%s", root_path)
     if args.share:
         logging.warning("--share is ignored by the FastAPI-based ONNX app.")
 
-    app = legacy_app._build_app(runtime, warmup_manager, text_normalizer_manager, root_path,
-                                runtime_manager_factory=OnnxRequestRuntimeManager,
+    app = create_app(runtime, warmup_manager, text_normalizer_manager, root_path,
+                                runtime_manager=OnnxRequestRuntimeManager(runtime),
                                 render_index=_render_index_html_onnx)
     app.title = "MOSS-TTS-Nano ONNX Demo"
     uvicorn.run(
